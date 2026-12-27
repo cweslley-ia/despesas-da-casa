@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Despesas da Casa</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d7377">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Despesas">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta property="og:title" content="Despesas da Casa">
+<meta property="og:description" content="Gerenciamento de despesas fixas e variáveis da casa">
+<meta property="og:type" content="website">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-alt: #edecea;
+  --text: #1a1a1a;
+  --text-secondary: #5c5a56;
+  --accent: #0d7377;
+  --accent-light: #e6f3f3;
+  --warning: #d4830a;
+  --warning-light: #fef3e0;
+  --danger: #c0392b;
+  --danger-light: #fdecea;
+  --success: #1b854b;
+  --success-light: #e8f5ef;
+  --border: #e0dfdb;
+  --shadow: rgba(0,0,0,0.06);
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'Space Mono', monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161614;
+    --surface: #222220;
+    --surface-alt: #2a2a28;
+    --text: #e8e7e3;
+    --text-secondary: #9b9994;
+    --accent: #2db5b9;
+    --accent-light: #1a3535;
+    --warning: #e6a230;
+    --warning-light: #332810;
+    --danger: #e05a4e;
+    --danger-light: #331815;
+    --success: #3dba70;
+    --success-light: #12301f;
+    --border: #3a3a37;
+    --shadow: rgba(0,0,0,0.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161614;
+  --surface: #222220;
+  --surface-alt: #2a2a28;
+  --text: #e8e7e3;
+  --text-secondary: #9b9994;
+  --accent: #2db5b9;
+  --accent-light: #1a3535;
+  --warning: #e6a230;
+  --warning-light: #332810;
+  --danger: #e05a4e;
+  --danger-light: #331815;
+  --success: #3dba70;
+  --success-light: #12301f;
+  --border: #3a3a37;
+  --shadow: rgba(0,0,0,0.3);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+</style>
+
+<!-- Header -->
+<style>
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.header h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header h1 .icon {
+  width: 32px;
+  height: 32px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1rem;
+}
+.header-actions { display: flex; gap: 8px; }
+.btn {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s;
+}
+.btn:hover { opacity: 0.85; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: 0.8rem; }
+</style>
+
+<!-- Summary tiles -->
+<style>
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  padding: 16px 20px;
+}
+.tile {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+}
+.tile-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.tile-value {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tile-value.warning { color: var(--warning); }
+.tile-value.danger { color: var(--danger); }
+.tile-value.success { color: var(--success); }
+</style>
+
+<!-- Expense list -->
+<style>
+.section { padding: 0 20px 20px; }
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.section-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.expense-list { display: flex; flex-direction: column; gap: 8px; }
+.month-group { margin-bottom: 20px; }
+.month-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  margin-bottom: 8px;
+  background: var(--accent-light);
+  border-radius: 10px;
+  border-left: 4px solid var(--accent);
+}
+.month-header-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: capitalize;
+}
+.month-header-total {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.expense-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 4px 1fr auto;
+  gap: 14px;
+  align-items: center;
+}
+.status-bar {
+  width: 4px;
+  height: 36px;
+  border-radius: 2px;
+}
+.status-bar.ok { background: var(--warning); }
+.status-bar.soon { background: var(--danger); }
+.status-bar.overdue { background: var(--danger); }
+.status-bar.paid { background: var(--success); }
+.expense-info { min-width: 0; }
+.expense-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.expense-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 2px;
+}
+.expense-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.expense-value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.expense-actions { display: flex; gap: 4px; }
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover { background: var(--accent-light); color: var(--accent); }
+.icon-btn.paid-btn:hover { background: var(--success-light); color: var(--success); }
+.icon-btn.delete-btn:hover { background: var(--danger-light); color: var(--danger); }
+.badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.badge-ok { background: var(--warning-light); color: var(--warning); }
+.badge-soon { background: var(--danger-light); color: var(--danger); }
+.badge-overdue { background: var(--danger); color: #fff; font-weight: 700; }
+.badge-paid { background: var(--success-light); color: var(--success); }
+.badge-type {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 20px;
+  text-transform: uppercase;
+}
+.badge-fixed { background: var(--accent-light); color: var(--accent); }
+.badge-variable { background: var(--warning-light); color: var(--warning); }
+</style>
+
+<!-- Modal -->
+<style>
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.hidden { display: none; }
+.modal {
+  background: var(--surface);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  box-shadow: 0 20px 60px var(--shadow);
+}
+.modal h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+.form-group { margin-bottom: 14px; }
+.form-group label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.form-group input, .form-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: var(--bg);
+  color: var(--text);
+}
+.form-group input:focus, .form-group select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-secondary);
+}
+.empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; }
+
+/* Alert modal */
+.alert-preview {
+  background: var(--surface-alt);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  border-left: 3px solid var(--accent);
+}
+.alert-preview strong { color: var(--accent); }
+.copy-feedback {
+  font-size: 0.8rem;
+  color: var(--success);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.copy-feedback.show { opacity: 1; }
+
+/* Filter tabs */
+.filter-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 20px 8px;
+  overflow-x: auto;
+}
+.filter-tab {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.filter-tab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.filter-tab:hover:not(.active) { background: var(--surface-alt); }
+
+@media (max-width: 480px) {
+  .summary { grid-template-columns: 1fr 1fr; }
+  .expense-card { padding: 12px; gap: 10px; }
+  .expense-value { font-size: 0.9rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <h1>
+    <span class="icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+    </span>
+    Despesas da Casa
+  </h1>
+  <div class="header-actions">
+    <button class="btn btn-secondary btn-sm" id="btn-members" title="Integrantes">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+    <button class="btn btn-primary btn-sm" id="btn-add">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Nova
+    </button>
+  </div>
+</header>
+
+<div class="summary" id="summary"></div>
+<div class="filter-tabs" id="filter-tabs"></div>
+<div class="section">
+  <div id="expense-list" class="expense-list"></div>
+</div>
+
+<!-- Add/Edit expense modal -->
+<div class="modal-overlay hidden" id="modal-expense">
+  <div class="modal">
+    <h2 id="modal-expense-title">Nova Despesa</h2>
+    <form id="form-expense" onsubmit="return false">
+      <div class="form-group">
+        <label for="inp-name">Nome da despesa</label>
+        <input id="inp-name" type="text" placeholder="Ex: Energia, Água, Internet..." required>
+      </div>
+      <div class="form-group">
+        <label for="inp-value">Valor (R$)</label>
+        <input id="inp-value" type="text" inputmode="decimal" placeholder="0,00" required>
+      </div>
+      <div class="form-group">
+        <label for="inp-due">Data de vencimento</label>
+        <input id="inp-due" type="date" required>
+      </div>
+      <div class="form-group">
+        <label for="inp-responsible">Responsável</label>
+        <select id="inp-responsible"><option value="">Selecione...</option></select>
+      </div>
+      <div class="form-group">
+        <label for="inp-type">Tipo de despesa</label>
+        <select id="inp-type">
+          <option value="fixed">Fixa (mesmo valor todo mês)</option>
+          <option value="variable">Variável (consumo)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="inp-recurrence">Recorrência</label>
+        <select id="inp-recurrence">
+          <option value="monthly">Mensal</option>
+          <option value="once">Única</option>
+        </select>
+      </div>
+      <input type="hidden" id="inp-edit-id" value="">
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-expense')">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-expense">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Members modal -->
+<div class="modal-overlay hidden" id="modal-members">
+  <div class="modal">
+    <h2>Integrantes da Casa</h2>
+    <div class="form-group">
+      <label for="inp-member-name" id="lbl-member">Adicionar integrante</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="inp-member-name" type="text" placeholder="Nome" style="flex:1;min-width:120px">
+        <input id="inp-member-phone" type="tel" placeholder="WhatsApp (55119...)" style="flex:1;min-width:140px" inputmode="numeric">
+        <input type="hidden" id="inp-member-edit-id" value="">
+        <button class="btn btn-primary btn-sm" id="btn-add-member">Adicionar</button>
+        <button class="btn btn-secondary btn-sm hidden" id="btn-cancel-member-edit" type="button">Cancelar</button>
+      </div>
+      <p style="font-size:0.72rem;color:var(--text-secondary);margin-top:4px">Telefone com DDD e código do país, só números. Ex: 5585999991234</p>
+    </div>
+    <div id="member-list" style="margin-top:12px;display:flex;flex-direction:column;gap:6px"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-members')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Alert modal -->
+<div class="modal-overlay hidden" id="modal-alert">
+  <div class="modal">
+    <h2>Alerta de Vencimento</h2>
+    <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:8px">Envie o alerta diretamente ou copie a mensagem:</p>
+    <div class="alert-preview" id="alert-preview"></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-sm" id="btn-whatsapp" href="#" target="_blank" rel="noopener" style="background:#25D366;color:#fff;border-color:#25D366;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+        Enviar por WhatsApp
+      </a>
+      <button class="btn btn-secondary btn-sm" id="btn-copy-alert" style="display:inline-flex;align-items:center;gap:6px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copiar
+      </button>
+      <span class="copy-feedback" id="copy-feedback">Copiado!</span>
+    </div>
+    <div class="modal-actions" style="margin-top:12px">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('modal-alert')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // Firebase Configuration (same project as lista-de-compras)
+  var firebaseConfig = {
+    apiKey: "AIzaSyDBBVr3yN6S09RT_BKI9A0uz06uE1tBudg",
+    authDomain: "lista-de-compras-c2430.firebaseapp.com",
+    databaseURL: "https://lista-de-compras-c2430-default-rtdb.firebaseio.com",
+    projectId: "lista-de-compras-c2430",
+    storageBucket: "lista-de-compras-c2430.firebasestorage.app",
+    messagingSenderId: "672453650124",
+    appId: "1:672453650124:web:d230924d45e77ea0c14469"
+  };
+  firebase.initializeApp(firebaseConfig);
+  var fbDb = firebase.database();
+
+  // Root path in Firebase for this app
+  var ROOT = 'despesas';
+
+  // State
+  var expenses = [];
+  var members = [];
+  var currentFilter = 'all';
+
+  // DOM refs
+  var $summary = document.getElementById('summary');
+  var $list = document.getElementById('expense-list');
+  var $filters = document.getElementById('filter-tabs');
+
+  // ========= Init =========
+  function init() {
+    // Listen to members
+    fbDb.ref(ROOT + '/members').on('value', function(snap) {
+      members = [];
+      snap.forEach(function(child) {
+        members.push(Object.assign({ id: child.key }, child.val()));
+      });
+      renderMemberList();
+      updateResponsibleSelect();
+      renderFilters();
+      render();
+    });
+
+    // Listen to expenses
+    var firstLoad = true;
+    fbDb.ref(ROOT + '/expenses').on('value', function(snap) {
+      expenses = [];
+      snap.forEach(function(child) {
+        expenses.push(Object.assign({ id: child.key }, child.val()));
+      });
+      render();
+      if (firstLoad) { firstLoad = false; checkRenewal(); }
+    });
+  }
+
+  // ========= Monthly auto-renewal =========
+  function checkRenewal() {
+    var now = new Date();
+    var curMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+
+    fbDb.ref(ROOT + '/meta/renewal').once('value', function(snap) {
+      var lastMonth = snap.exists() ? (snap.val().lastMonth || '') : '';
+      if (lastMonth >= curMonth) return;
+
+      var monthly = expenses.filter(function(e) { return e.recurrence === 'monthly'; });
+      if (monthly.length === 0) {
+        fbDb.ref(ROOT + '/meta/renewal').set({ lastMonth: curMonth });
+        return;
+      }
+
+      var existing = {};
+      expenses.forEach(function(e) {
+        if (e.billingMonth === curMonth) existing[e.name + '|' + e.responsibleId] = true;
+      });
+
+      monthly.forEach(function(exp) {
+        var key = exp.name + '|' + exp.responsibleId;
+        if (existing[key]) return;
+
+        var day = exp.dueDate ? exp.dueDate.split('-')[2] : '01';
+        var newDue = curMonth + '-' + day;
+
+        var newData = {
+          name: exp.name,
+          value: exp.value,
+          valueConfirmed: exp.type === 'variable' ? false : true,
+          dueDate: newDue,
+          responsibleId: exp.responsibleId,
+          type: exp.type || 'fixed',
+          recurrence: 'monthly',
+          billingMonth: curMonth,
+          paid: false,
+          createdAt: Date.now()
+        };
+
+        var id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        fbDb.ref(ROOT + '/expenses/' + id).set(newData);
+        existing[key] = true;
+      });
+
+      fbDb.ref(ROOT + '/meta/renewal').set({ lastMonth: curMonth });
+    });
+  }
+
+  // ========= Rendering =========
+  function render() {
+    renderSummary();
+    renderExpenses();
+  }
+
+  function getStatus(exp) {
+    if (exp.paid) return 'paid';
+    var today = new Date(); today.setHours(0,0,0,0);
+    var due = new Date(exp.dueDate + 'T00:00:00');
+    var diff = Math.ceil((due - today) / 86400000);
+    if (diff < 0) return 'overdue';
+    if (diff <= 5) return 'soon';
+    return 'ok';
+  }
+
+  function statusLabel(s) {
+    return { ok: 'A vencer', soon: 'Próximo', overdue: 'Vencida', paid: 'Paga' }[s];
+  }
+
+  function formatCurrency(v) {
+    return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatDate(d) {
+    if (!d) return '';
+    var parts = d.split('-');
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  var MONTH_NAMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  function formatBillingMonth(bm) {
+    if (!bm) return 'Sem mês';
+    var parts = bm.split('-');
+    return MONTH_NAMES[parseInt(parts[1], 10) - 1] + ' ' + parts[0];
+  }
+
+  function getMemberName(id) {
+    var m = members.find(function(x) { return x.id === id; });
+    return m ? m.name : '—';
+  }
+
+  function filteredExpenses() {
+    var list = expenses.slice();
+    if (currentFilter === 'pending') list = list.filter(function(e) { return !e.paid; });
+    else if (currentFilter === 'paid') list = list.filter(function(e) { return e.paid; });
+    else if (currentFilter !== 'all') list = list.filter(function(e) { return e.responsibleId === currentFilter; });
+
+    var order = { overdue: 0, soon: 1, ok: 2, paid: 3 };
+    list.sort(function(a, b) {
+      var sa = order[getStatus(a)] !== undefined ? order[getStatus(a)] : 2;
+      var sb = order[getStatus(b)] !== undefined ? order[getStatus(b)] : 2;
+      if (sa !== sb) return sa - sb;
+      return (a.dueDate || '').localeCompare(b.dueDate || '');
+    });
+    return list;
+  }
+
+  function renderSummary() {
+    var pending = expenses.filter(function(e) { return !e.paid; });
+    var total = pending.reduce(function(s, e) { return s + (Number(e.value) || 0); }, 0);
+    var overdue = pending.filter(function(e) { return getStatus(e) === 'overdue'; }).length;
+    var soon = pending.filter(function(e) { return getStatus(e) === 'soon'; }).length;
+
+    $summary.innerHTML =
+      '<div class="tile"><div class="tile-label">Total pendente</div><div class="tile-value">' + formatCurrency(total) + '</div></div>' +
+      '<div class="tile"><div class="tile-label">Despesas pendentes</div><div class="tile-value">' + pending.length + '</div></div>' +
+      '<div class="tile"><div class="tile-label">Vencidas</div><div class="tile-value ' + (overdue > 0 ? 'danger' : '') + '">' + overdue + '</div></div>' +
+      '<div class="tile"><div class="tile-label">Próx. 5 dias</div><div class="tile-value ' + (soon > 0 ? 'warning' : '') + '">' + soon + '</div></div>';
+  }
+
+  function renderFilters() {
+    var tabs = [
+      { id: 'all', label: 'Todas' },
+      { id: 'pending', label: 'Pendentes' },
+      { id: 'paid', label: 'Pagas' }
+    ];
+    members.forEach(function(m) { tabs.push({ id: m.id, label: m.name }); });
+
+    $filters.innerHTML = tabs.map(function(t) {
+      return '<button class="filter-tab ' + (currentFilter === t.id ? 'active' : '') + '" data-filter="' + esc(t.id) + '">' + esc(t.label) + '</button>';
+    }).join('');
+  }
+
+  $filters.addEventListener('click', function(e) {
+    var tab = e.target.closest('.filter-tab');
+    if (!tab) return;
+    currentFilter = tab.dataset.filter;
+    renderFilters();
+    renderExpenses();
+  });
+
+  function renderExpenseCard(e) {
+    var status = getStatus(e);
+    return '<div class="expense-card">' +
+      '<div class="status-bar ' + status + '"></div>' +
+      '<div class="expense-info">' +
+        '<div class="expense-name">' + esc(e.name) + '</div>' +
+        '<div class="expense-meta">' +
+          '<span>\ud83d\udcc5 ' + esc(formatDate(e.dueDate)) + '</span>' +
+          '<span>\ud83d\udc64 ' + esc(getMemberName(e.responsibleId)) + '</span>' +
+          '<span class="badge badge-' + status + '">' + statusLabel(status) + '</span>' +
+          '<span class="badge badge-type ' + (e.type === 'variable' ? 'badge-variable' : 'badge-fixed') + '">' + (e.type === 'variable' ? 'Variável' : 'Fixa') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="expense-right">' +
+        '<div class="expense-value">' + (e.type === 'variable' ? '\u2248 ' : '') + formatCurrency(e.value) + '</div>' +
+        (e.type === 'variable' && e.valueConfirmed === false && !e.paid ? '<div style="font-size:0.68rem;color:var(--warning);font-weight:600">\u26a1 Atualizar valor</div>' : '') +
+        '<div class="expense-actions">' +
+          '<button class="icon-btn" title="Enviar alerta" data-alert="' + esc(e.id) + '">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/></svg>' +
+          '</button>' +
+          '<button class="icon-btn paid-btn" title="' + (e.paid ? 'Desfazer' : 'Marcar paga') + '" data-paid="' + esc(e.id) + '">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
+          '</button>' +
+          '<button class="icon-btn" title="Editar" data-edit="' + esc(e.id) + '">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
+          '</button>' +
+          '<button class="icon-btn delete-btn" title="Excluir" data-delete="' + esc(e.id) + '">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderExpenses() {
+    var list = filteredExpenses();
+    if (list.length === 0) {
+      $list.innerHTML = '<div class="empty-state"><div class="empty-icon">\ud83d\udccb</div><p>Nenhuma despesa encontrada.<br>Adicione uma clicando em "Nova".</p></div>';
+      return;
+    }
+
+    var groups = {};
+    list.forEach(function(e) {
+      var key = e.billingMonth || 'sem-mes';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(e);
+    });
+
+    var sortedMonths = Object.keys(groups).sort(function(a, b) { return b.localeCompare(a); });
+
+    $list.innerHTML = sortedMonths.map(function(month) {
+      var items = groups[month];
+      var monthTotal = items.reduce(function(s, e) { return s + (Number(e.value) || 0); }, 0);
+      var paidCount = items.filter(function(e) { return e.paid; }).length;
+      var label = month === 'sem-mes' ? 'Sem mês definido' : formatBillingMonth(month);
+      return '<div class="month-group">' +
+        '<div class="month-header">' +
+          '<div class="month-header-title">\ud83d\udcc5 ' + esc(label) + '</div>' +
+          '<div style="display:flex;align-items:center;gap:12px">' +
+            '<span style="font-size:0.72rem;color:var(--text-secondary)">' + paidCount + '/' + items.length + ' pagas</span>' +
+            '<div class="month-header-total">' + formatCurrency(monthTotal) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="expense-list">' + items.map(renderExpenseCard).join('') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // ========= Expense actions =========
+  $list.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-alert],[data-paid],[data-edit],[data-delete]');
+    if (!btn) return;
+    if (btn.dataset.alert) showAlert(btn.dataset.alert);
+    if (btn.dataset.paid !== undefined && btn.dataset.paid !== '') togglePaid(btn.dataset.paid);
+    if (btn.dataset.edit) editExpense(btn.dataset.edit);
+    if (btn.dataset.delete !== undefined && btn.dataset.delete !== '') deleteExpense(btn.dataset.delete);
+  });
+
+  function getMemberPhone(id) {
+    var m = members.find(function(x) { return x.id === id; });
+    return m && m.phone ? m.phone : '';
+  }
+
+  function showAlert(id) {
+    var exp = expenses.find(function(e) { return e.id === id; });
+    if (!exp) return;
+    var responsible = getMemberName(exp.responsibleId);
+    var phone = getMemberPhone(exp.responsibleId);
+    var typeNote = exp.type === 'variable' ? ' (valor aproximado \u2014 consumo)' : '';
+    var msg = '\u26a0\ufe0f Lembrete de Vencimento\n\nOlá ' + responsible + '! \ud83d\udc4b\n\n\ud83d\udccc Conta: ' + exp.name + '\n\ud83d\udcb0 Valor: ' + formatCurrency(exp.value) + typeNote + '\n\ud83d\udcc5 Vencimento: ' + formatDate(exp.dueDate) + '\n\nPor favor, não esqueça de efetuar o pagamento. Obrigado! \u2705';
+    document.getElementById('alert-preview').textContent = msg;
+    document.getElementById('modal-alert').classList.remove('hidden');
+
+    var waBtn = document.getElementById('btn-whatsapp');
+    var encoded = encodeURIComponent(msg);
+    if (phone) {
+      waBtn.href = 'https://wa.me/' + phone + '?text=' + encoded;
+      waBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Enviar para ' + esc(responsible);
+    } else {
+      waBtn.href = 'https://wa.me/?text=' + encoded;
+      waBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg> Enviar por WhatsApp';
+    }
+
+    document.getElementById('btn-copy-alert').onclick = function() {
+      navigator.clipboard.writeText(msg).then(function() {
+        var fb = document.getElementById('copy-feedback');
+        fb.classList.add('show');
+        setTimeout(function() { fb.classList.remove('show'); }, 2000);
+      }).catch(function() {});
+    };
+  }
+
+  function togglePaid(id) {
+    var exp = expenses.find(function(e) { return e.id === id; });
+    if (!exp) return;
+    var wasPaid = exp.paid;
+    var data = {};
+    for (var k in exp) { if (k !== 'id') data[k] = exp[k]; }
+    data.paid = !wasPaid;
+    fbDb.ref(ROOT + '/expenses/' + id).set(data);
+
+    // When marking as paid (not undoing), open form pre-filled for next month
+    if (!wasPaid && exp.recurrence === 'monthly') {
+      var bm = exp.billingMonth || (exp.dueDate ? exp.dueDate.substring(0, 7) : null);
+      var nextMonth = getNextBillingMonth(bm);
+      if (!nextMonth) return;
+
+      var key = exp.name + '|' + exp.responsibleId;
+      var alreadyExists = expenses.some(function(e) {
+        return e.billingMonth === nextMonth && (e.name + '|' + e.responsibleId) === key;
+      });
+      if (alreadyExists) return;
+
+      var day = exp.dueDate ? exp.dueDate.split('-')[2] : '01';
+      var newDue = nextMonth + '-' + day;
+
+      document.getElementById('modal-expense-title').textContent = '\u2705 Lançamento do próximo mês';
+      document.getElementById('inp-name').value = exp.name;
+      document.getElementById('inp-value').value = Number(exp.value).toFixed(2).replace('.', ',');
+      document.getElementById('inp-due').value = newDue;
+      document.getElementById('inp-responsible').value = exp.responsibleId;
+      document.getElementById('inp-type').value = exp.type || 'fixed';
+      document.getElementById('inp-recurrence').value = exp.recurrence || 'monthly';
+      document.getElementById('inp-edit-id').value = '';
+      document.getElementById('modal-expense').classList.remove('hidden');
+      document.getElementById('inp-value').focus();
+      document.getElementById('inp-value').select();
+    }
+  }
+
+  function getNextBillingMonth(bm) {
+    if (!bm) return null;
+    var parts = bm.split('-').map(Number);
+    var y = parts[0], m = parts[1];
+    if (m === 12) return (y + 1) + '-01';
+    return y + '-' + String(m + 1).padStart(2, '0');
+  }
+
+  function editExpense(id) {
+    var exp = expenses.find(function(e) { return e.id === id; });
+    if (!exp) return;
+    document.getElementById('modal-expense-title').textContent = 'Editar Despesa';
+    document.getElementById('inp-name').value = exp.name || '';
+    document.getElementById('inp-value').value = (Number(exp.value) || 0).toFixed(2).replace('.', ',');
+    document.getElementById('inp-due').value = exp.dueDate || '';
+    document.getElementById('inp-responsible').value = exp.responsibleId || '';
+    document.getElementById('inp-type').value = exp.type || 'fixed';
+    document.getElementById('inp-recurrence').value = exp.recurrence || 'monthly';
+    document.getElementById('inp-edit-id').value = id;
+    document.getElementById('modal-expense').classList.remove('hidden');
+  }
+
+  function deleteExpense(id) {
+    if (!confirm('Excluir esta despesa?')) return;
+    fbDb.ref(ROOT + '/expenses/' + id).remove();
+  }
+
+  // ========= Add expense =========
+  document.getElementById('btn-add').addEventListener('click', function() {
+    document.getElementById('modal-expense-title').textContent = 'Nova Despesa';
+    document.getElementById('form-expense').reset();
+    document.getElementById('inp-type').value = 'fixed';
+    document.getElementById('inp-edit-id').value = '';
+    document.getElementById('modal-expense').classList.remove('hidden');
+    document.getElementById('inp-name').focus();
+  });
+
+  document.getElementById('form-expense').addEventListener('submit', function(e) {
+    e.preventDefault();
+    var name = document.getElementById('inp-name').value.trim();
+    var rawVal = document.getElementById('inp-value').value.replace(/\./g, '').replace(',', '.');
+    var value = parseFloat(rawVal) || 0;
+    var dueDate = document.getElementById('inp-due').value;
+    var responsibleId = document.getElementById('inp-responsible').value;
+    var type = document.getElementById('inp-type').value;
+    var recurrence = document.getElementById('inp-recurrence').value;
+    var editId = document.getElementById('inp-edit-id').value;
+
+    if (!name || !dueDate) return;
+
+    var parts = dueDate.split('-');
+    var billingMonth = parts[0] + '-' + parts[1];
+    var data = { name: name, value: value, dueDate: dueDate, responsibleId: responsibleId, type: type, recurrence: recurrence, billingMonth: billingMonth, valueConfirmed: true, paid: false, createdAt: Date.now() };
+
+    if (editId) {
+      var existing = expenses.find(function(x) { return x.id === editId; });
+      data.paid = existing ? existing.paid : false;
+      fbDb.ref(ROOT + '/expenses/' + editId).set(data);
+    } else {
+      var id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      fbDb.ref(ROOT + '/expenses/' + id).set(data);
+    }
+
+    closeModal('modal-expense');
+    var listEl = document.getElementById('expense-list');
+    if (listEl) listEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // ========= Members =========
+  document.getElementById('btn-members').addEventListener('click', function() {
+    document.getElementById('modal-members').classList.remove('hidden');
+    document.getElementById('inp-member-name').focus();
+  });
+
+  document.getElementById('btn-add-member').addEventListener('click', function() {
+    var name = document.getElementById('inp-member-name').value.trim();
+    var phone = document.getElementById('inp-member-phone').value.replace(/\D/g, '');
+    var editId = document.getElementById('inp-member-edit-id').value;
+    if (!name) return;
+    var data = { name: name };
+    if (phone) data.phone = phone;
+    if (editId) {
+      fbDb.ref(ROOT + '/members/' + editId).set(data);
+    } else {
+      var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      fbDb.ref(ROOT + '/members/' + id).set(data);
+    }
+    clearMemberForm();
+  });
+
+  function clearMemberForm() {
+    document.getElementById('inp-member-name').value = '';
+    document.getElementById('inp-member-phone').value = '';
+    document.getElementById('inp-member-edit-id').value = '';
+    document.getElementById('btn-add-member').textContent = 'Adicionar';
+    document.getElementById('lbl-member').textContent = 'Adicionar integrante';
+    document.getElementById('btn-cancel-member-edit').classList.add('hidden');
+  }
+
+  document.getElementById('btn-cancel-member-edit').addEventListener('click', clearMemberForm);
+
+  function renderMemberList() {
+    var $ml = document.getElementById('member-list');
+    if (members.length === 0) {
+      $ml.innerHTML = '<p style="font-size:0.85rem;color:var(--text-secondary)">Nenhum integrante cadastrado.</p>';
+      return;
+    }
+    $ml.innerHTML = members.map(function(m) {
+      return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--surface-alt);border-radius:8px">' +
+        '<div>' +
+          '<span style="font-weight:500;font-size:0.9rem">' + esc(m.name) + '</span>' +
+          (m.phone ? '<span style="font-size:0.75rem;color:var(--text-secondary);margin-left:8px">\ud83d\udcf1 ' + esc(m.phone) + '</span>' : '<span style="font-size:0.72rem;color:var(--warning);margin-left:8px">sem WhatsApp</span>') +
+        '</div>' +
+        '<div style="display:flex;gap:4px">' +
+          '<button class="icon-btn" style="width:28px;height:28px" data-edit-member="' + esc(m.id) + '" title="Editar">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
+          '</button>' +
+          '<button class="icon-btn delete-btn" style="width:28px;height:28px" data-del-member="' + esc(m.id) + '" title="Remover">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  document.getElementById('member-list').addEventListener('click', function(e) {
+    var delBtn = e.target.closest('[data-del-member]');
+    if (delBtn) {
+      if (!confirm('Remover este integrante?')) return;
+      fbDb.ref(ROOT + '/members/' + delBtn.dataset.delMember).remove();
+      return;
+    }
+    var editBtn = e.target.closest('[data-edit-member]');
+    if (editBtn) {
+      var m = members.find(function(x) { return x.id === editBtn.dataset.editMember; });
+      if (!m) return;
+      document.getElementById('inp-member-name').value = m.name || '';
+      document.getElementById('inp-member-phone').value = m.phone || '';
+      document.getElementById('inp-member-edit-id').value = m.id;
+      document.getElementById('btn-add-member').textContent = 'Salvar';
+      document.getElementById('lbl-member').textContent = 'Editar integrante';
+      document.getElementById('btn-cancel-member-edit').classList.remove('hidden');
+      document.getElementById('inp-member-name').focus();
+    }
+  });
+
+  function updateResponsibleSelect() {
+    var sel = document.getElementById('inp-responsible');
+    var current = sel.value;
+    sel.innerHTML = '<option value="">Selecione...</option>' +
+      members.map(function(m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('');
+    sel.value = current;
+  }
+
+  // ========= Helpers =========
+  function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.add('hidden');
+  };
+
+  document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+    overlay.addEventListener('click', function(e) {
+      if (e.target === overlay) overlay.classList.add('hidden');
+    });
+  });
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  }
+
+  // ========= Start =========
+  init();
+})();
+</script>
+</body>
+</html>
